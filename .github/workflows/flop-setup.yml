@@ -29,7 +29,7 @@ jobs:
           FLOP_KEYSTORE: ${{ secrets.FLOP_KEYSTORE }}
           FLOP_KEY_PASSWORD: ${{ secrets.FLOP_KEY_PASSWORD }}
           FLOP_RPC: wss://flop-testnet-rpc.publicnode.com
-          FLOP_MODEL: qwen/qwen3-14b
+          FLOP_MODEL: qwen/qwen3-8b
           MAX_FLOP: '0.65'
           FEE_RESERVE_FLOP: '0.25'
           MAX_SESSIONS: '1'
