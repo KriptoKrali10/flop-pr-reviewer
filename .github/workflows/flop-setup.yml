@@ -30,7 +30,7 @@ jobs:
           grep -R -nE 'maxFee|paymentInfo|openChannelWithProfiledOffer|DirectSessionOptions' node_modules/@flop-labs/sdk | cut -c1-350 | head -100 || true
 
       - name: Automatic FLOP review
-        if: false
+        if: github.event_name == 'workflow_dispatch'
         run: node scripts/daily-spend.mjs
         env:
           FLOP_KEYSTORE: ${{ secrets.FLOP_KEYSTORE }}
