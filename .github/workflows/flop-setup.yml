@@ -2,6 +2,8 @@
 name: FLOP setup
 
 on:
+  schedule:
+    - cron: '17 */2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -23,7 +25,7 @@ jobs:
 
       - run: npm ci --no-audit --no-fund
 
-      - name: Controlled FLOP review
+      - name: Automatic FLOP review
         run: node scripts/daily-spend.mjs
         env:
           FLOP_KEYSTORE: ${{ secrets.FLOP_KEYSTORE }}
