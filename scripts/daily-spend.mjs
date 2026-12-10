@@ -24,7 +24,7 @@ const feeReserve = flopToRaw(env('FEE_RESERVE_FLOP', '0.05'));
 const maxSessions = Number(env('MAX_SESSIONS', '20'));
 const maxFailures = Number(env('MAX_FAILURES', '5'));
 const chunkChars = Number(env('CHUNK_CHARS', '4000'));
-const meshUrl = env('FLOP_DIRECTORY_URL', 'https://flopmesh.com');
+const meshUrl = 'https://m1.flop.outcrop.vc';
 const rpc = env('FLOP_RPC', 'wss://testnet.flop.network');
 
 /** The repository's own reviewable files, cut into chunks; the start rotates by day. */
@@ -68,10 +68,79 @@ const skip = new Set(['5HEW99y1m95amEterVyTEDrjNYcBoujek8zAy4j42aHjAuPr',
 const stuck = [];
 
 async function candidatesFor(own, modelHash) {
-  const rows = await fetchOfferRows(meshUrl, { pages: 5 });
-  return candidatesFromRows(rows, { exclude: [...own, ...skip], model, modelHash, maxEscrow: maxFlop })
-    .slice(0, 1)
-    .map((m) => ({ source: 'directory', miner: m.miner, endpoint: m.endpoint, via: 'offer', maxFlop: m.minEscrow, indexerUrl: meshUrl }));
+  const response = await fetch(
+    `${meshUrl}/api/miners`,
+    { signal: AbortSignal.timeout(20000) }
+  );
+
+  if (!response.ok) {
+    throw new Error(`Outcrop HTTP ${response.status}`);
+  }
+
+  const data = await response.json();
+  const excluded = new Set([...own, ...skip]);
+
+  const miners = (data.miners ?? [])
+    .filter(m =>
+      m.ready === true &&
+      m.workerReady === true &&
+      m.offerAvailable === true &&
+      m.gasPaused === false &&
+      Number(m.free_slots) >= 2 &&
+      Number(m.realSuccessRate6h) >= 50 &&
+      Number(m.settled1h) > 0 &&
+      Number(m.lastSettledMin) <= 30 &&
+      m.modelHash?.toLowerCase() ===
+        modelHash.toLowerCase() &&
+      !excluded.has(m.minerAddress) &&
+      /^https:\/\/m\d+\.flop\.outcrop\.vc$/.test(m.endpoint) &&
+      Number(m.offerMinEscrowFlop) > 0 &&
+      flopToRaw(String(m.offerMinEscrowFlop)) <= maxFlop
+    )
+    .sort((a, b) =>
+      Number(b.realSuccessRate6h) -
+      Number(a.realSuccessRate6h) ||
+      Number(b.settled1h) -
+      Number(a.settled1h)
+    );
+
+  for (const m of miners) {
+    const rows = await fetchOfferRows(
+      m.endpoint, { pages: 5 }
+    ).catch(() => []);
+
+    const offers = candidatesFromRows(rows, {
+      exclude: [...excluded],
+      model,
+      modelHash,
+      maxEscrow: maxFlop
+    });
+
+    const offer = offers.find(
+      o => o.miner === m.minerAddress &&
+           o.endpoint === m.endpoint
+    );
+
+    if (!offer) continue;
+
+    log(
+      `Selected ${m.id}: ` +
+      `success=${m.realSuccessRate6h}% ` +
+      `slots=${m.free_slots}`
+    );
+
+    return [{
+      source: 'outcrop',
+      miner: offer.miner,
+      endpoint: m.endpoint,
+      via: 'offer',
+      maxFlop: offer.minEscrow,
+      indexerUrl: m.endpoint
+    }];
+  }
+
+  log('No eligible Outcrop miner with matching offer');
+  return [];
 }
 
 async function main() {
