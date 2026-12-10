@@ -1,4 +1,3 @@
-
 name: FLOP setup
 
 on:
@@ -19,13 +18,19 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
 
       - run: npm ci --no-audit --no-fund
 
+      - name: SDK fee check
+        run: |
+          grep -R -nE 'maxFee|paymentInfo|openChannelWithProfiledOffer|DirectSessionOptions' node_modules/@flop-labs/sdk | cut -c1-350 | head -100 || true
+
       - name: Automatic FLOP review
+        if: false
         run: node scripts/daily-spend.mjs
         env:
           FLOP_KEYSTORE: ${{ secrets.FLOP_KEYSTORE }}
