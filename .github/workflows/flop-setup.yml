@@ -14,12 +14,27 @@ concurrency:
 jobs:
   setup:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+
       - run: npm ci --no-audit --no-fund
-      - name: Check installation
-        run: node --version && npm ls --depth=0
+
+      - name: Controlled FLOP review
+        run: node scripts/daily-spend.mjs
+        env:
+          FLOP_KEYSTORE: ${{ secrets.FLOP_KEYSTORE }}
+          FLOP_KEY_PASSWORD: ${{ secrets.FLOP_KEY_PASSWORD }}
+          FLOP_RPC: wss://flop-testnet-rpc.publicnode.com
+          FLOP_MODEL: qwen/qwen3-14b
+          MAX_FLOP: '0.55'
+          FEE_RESERVE_FLOP: '0.25'
+          MAX_SESSIONS: '1'
+          MAX_FAILURES: '1'
+          MAX_TOKENS: '256'
+          CHUNK_CHARS: '2000'
+          RECOVER_WAIT_MINUTES: '35'
+          REVIEW_LANGUAGE: tr
