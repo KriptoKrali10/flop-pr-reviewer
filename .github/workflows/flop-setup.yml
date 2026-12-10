@@ -113,24 +113,51 @@ jobs:
                 if (!/^[a-f0-9]{128}$/.test(signature)) throw new Error('Unexpected offer signature format');
                 console.log(`Selected ${m.id}, ${m.model}, ${m.minerAddress}, escrow 0.60 FLOP`);
                 let opening = false;
-                const result = await runDirectSession({
+                let blockedBeforeOpen = false;
+                const block = reason => { blockedBeforeOpen = true; throw new Error(reason); };
+                let result;
+                try {
+                  result = await runDirectSession({
                   api, signer, miner: m.minerAddress, model: m.model, endpoint: m.endpoint,
                   indexerUrl, via: 'offer', maxFlop: ESCROW, maxTokens: 128,
                   prompt: 'Explain in Turkish how a signed compute-channel offer and finalized settlement prevent double spending in a decentralized inference marketplace. Give one concrete example.',
                   async beforeOpen(method, args) {
-                    if (opening || !['openChannelWithOffer', 'openChannelWithProfiledOffer'].includes(method) || hex(args[1]) !== signature) throw new Error('Unexpected or changed offer: opening blocked');
+                    if (opening || !['openChannelWithOffer', 'openChannelWithProfiledOffer'].includes(method)) throw new Error('Unexpected opening method or repeated open');
+                    const actualSignature = hex(args[1]);
+                    if (!/^[a-f0-9]{128}$/.test(actualSignature)) block('Unexpected signature format');
+                    if (actualSignature !== signature) {
+                      console.log('Offer changed during SDK lookup; validating the actual offer again.');
+                      const { offers: freshOffers } = await listDirectSessionOffers({
+                        api, indexerUrl, miner: m.minerAddress,
+                        modelHash: Buffer.from(m.modelHash.slice(2), 'hex'), precision: 2, maxFlop: ESCROW
+                      });
+                      const match = freshOffers.find(r => hex(r.minerSignature) === actualSignature &&
+                        hex(r.offer.enclaveKey) === hex(m.endpointAd.enclave_key));
+                      if (!match) block('Changed offer could not be revalidated');
+                      console.log('Actual signed offer revalidated.');
+                    }
                     const tx = api.tx.computeChannel[method](...args);
                     const info = await tx.paymentInfo(signer.address);
                     const fee = BigInt(info.partialFee.toString());
                     console.log(`Estimated opening fee: ${fee} raw units`);
-                    if (fee > FEE_ESTIMATE_LIMIT) throw new Error('Opening fee estimate exceeds 0.05 FLOP');
+                    if (fee > FEE_ESTIMATE_LIMIT) block('Opening fee estimate exceeds 0.05 FLOP');
                     opening = true;
                   }
                 });
+                } catch (e) {
+                  if (blockedBeforeOpen && !opening) {
+                    console.log(`Safe skip before submission: ${e.message}`);
+                  } else {
+                    if (e.channelId) console.log('Channel requiring reconciliation:', e.channelId);
+                    throw e;
+                  }
+                }
+                if (result) {
                 console.log('Settlement transaction:', result.settleTx ?? 'unreported');
                 const paid = BigInt(result.receipt?.settlement?.minerPaid ?? 0);
                 console.log('Miner paid (raw):', paid.toString());
                 if (!result.settleTx || paid <= 0n) throw new Error('Payment not confirmed by SDK result; check finalized chain before resuming');
+                }
               }
             }
           } finally {
