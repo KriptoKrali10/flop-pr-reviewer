@@ -18,6 +18,7 @@ const log = (m) => console.log(`[daily-spend] ${m}`);
 const summary = (s) => { if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, s + '\n'); };
 
 const model = env('FLOP_MODEL', 'qwen/qwen3-8b');
+const language = env('REVIEW_LANGUAGE', 'tr');
 const maxFlop = flopToRaw(env('MAX_FLOP', '0.65'));
 const feeReserve = flopToRaw(env('FEE_RESERVE_FLOP', '0.25'));
 const maxSessions = Number(env('MAX_SESSIONS', '1'));
