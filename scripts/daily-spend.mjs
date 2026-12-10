@@ -17,12 +17,11 @@ const env = (k, d) => (process.env[k] ?? '').trim() || d;
 const log = (m) => console.log(`[daily-spend] ${m}`);
 const summary = (s) => { if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, s + '\n'); };
 
-const model = env('FLOP_MODEL', 'qwen/qwen3-14b');
-const language = env('REVIEW_LANGUAGE', 'tr');
-const maxFlop = flopToRaw(env('MAX_FLOP', '1.5'));
-const feeReserve = flopToRaw(env('FEE_RESERVE_FLOP', '0.05'));
-const maxSessions = Number(env('MAX_SESSIONS', '20'));
-const maxFailures = Number(env('MAX_FAILURES', '5'));
+const model = env('FLOP_MODEL', 'qwen/qwen3-8b');
+const maxFlop = flopToRaw(env('MAX_FLOP', '0.65'));
+const feeReserve = flopToRaw(env('FEE_RESERVE_FLOP', '0.25'));
+const maxSessions = Number(env('MAX_SESSIONS', '1'));
+const maxFailures = Number(env('MAX_FAILURES', '1'));
 const chunkChars = Number(env('CHUNK_CHARS', '4000'));
 const meshUrl = 'https://m1.flop.outcrop.vc';
 const rpc = env('FLOP_RPC', 'wss://testnet.flop.network');
