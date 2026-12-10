@@ -1,69 +1,25 @@
-# Run by hand (Actions -> FLOP setup -> Run workflow).
-# Shows the agent's DID, address, balance and the miners it can pay; optionally claims the testnet faucet.
+
 name: FLOP setup
+
 on:
-  schedule:
-    - cron: '17 */2 * * *'   # every 2 hours: retry the faucet while its queue is full (a refused claim costs nothing)
   workflow_dispatch:
-    inputs:
-      claim_faucet:
-        description: Claim test FLOP from the faucet
-        type: boolean
-        default: true
-      probe:
-        description: Probe mailbox paths (debugging)
-        type: boolean
-        default: false
-      spend:
-        description: Spend the balance on paid code reviews (signed offers only)
-        type: boolean
-        default: true
-      recover_channel:
-        description: Channel id to refund (a force-open the miner never acknowledged)
-        type: string
-        default: ''
+
 permissions:
   contents: read
+
 concurrency:
   group: flop-wallet
   cancel-in-progress: false
+
 jobs:
   setup:
     runs-on: ubuntu-latest
-    timeout-minutes: 170
-    env:
-      FLOP_KEYSTORE: ${{ secrets.FLOP_KEYSTORE }}
-      FLOP_KEY_PASSWORD: ${{ secrets.FLOP_KEY_PASSWORD }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '22' }
+        with:
+          node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - name: Check the secret
-        run: |
-          if [ -z "$FLOP_KEYSTORE" ]; then
-            echo "::error::FLOP_KEYSTORE secret is missing. Add it in Settings -> Secrets and variables -> Actions."
-            exit 1
-          fi
-      - name: Recover channel
-        if: inputs.recover_channel != ''
-        timeout-minutes: 40
-        run: node scripts/recover-channel.mjs
-        env:
-          RECOVER_CHANNEL: ${{ inputs.recover_channel }}
-      - name: Claim faucet
-        if: github.event_name == 'schedule' || inputs.claim_faucet
-        continue-on-error: true
-        timeout-minutes: 25
-        # Queued ("async") agent claim, polled until it settles; a refused claim costs nothing.
-        run: node scripts/faucet-claim.mjs
-      - name: Spend on reviews
-        if: github.event_name == 'schedule' || inputs.spend
-        timeout-minutes: 130
-        # Spends whatever the faucet gave: one paid review per signed offer until the balance runs out.
-        run: node scripts/daily-spend.mjs
-      - name: Wallet and miners
-        if: always()
-        run: node scripts/setup.mjs
-        env:
-          PROBE: ${{ inputs.probe }}
+      - name: Check installation
+        run: node --version && npm ls --depth=0
