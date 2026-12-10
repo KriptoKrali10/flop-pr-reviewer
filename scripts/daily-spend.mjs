@@ -70,7 +70,7 @@ const stuck = [];
 async function candidatesFor(own, modelHash) {
   const rows = await fetchOfferRows(meshUrl, { pages: 5 });
   return candidatesFromRows(rows, { exclude: [...own, ...skip], model, modelHash, maxEscrow: maxFlop })
-    .slice(0, 6)
+    .slice(0, 1)
     .map((m) => ({ source: 'directory', miner: m.miner, endpoint: m.endpoint, via: 'offer', maxFlop: m.minEscrow, indexerUrl: meshUrl }));
 }
 
